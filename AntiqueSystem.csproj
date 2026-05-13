@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net8.0-windows</TargetFramework>
+		<UseWindowsForms>true</UseWindowsForms>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<AssemblyName>PinaAntiqueSystem</AssemblyName>
+		<RootNamespace>PinaAntiqueSystem</RootNamespace>
+		<ApplicationIcon>Resources\antique.ico</ApplicationIcon>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MySql.Data" Version="8.3.0" />
+		<PackageReference Include="Guna.UI2.WinForms" Version="2.0.4.6" />
+	</ItemGroup>
+
+</Project>
