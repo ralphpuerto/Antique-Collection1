@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Antique Collection System")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+31a9ecf1d5bfebd1c39a3d9dfc784191684f1aed")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3da8898c39c8bc699ad362f55e41fb9016e43465")]
 [assembly: System.Reflection.AssemblyProductAttribute("Antique Collection System")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Antique Collection System")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
