@@ -1,10 +1,8 @@
-﻿using Antique_Collection_System.DAL;
+﻿// DAL/SaleRepository.cs
+
+using Antique_Collection_System.DAL;
 using Antique_Collection_System.Models;
-// DAL/SaleRepository.cs
-using Antique_Collection_System;
 using MySql.Data.MySqlClient;
-using Antique_Collection_System.Models;
-using System;
 
 namespace Antique_Collection_System.DAL
 {
@@ -21,8 +19,8 @@ namespace Antique_Collection_System.DAL
             {
                 // 1) Insert sale record
                 const string insertSql = @"
-                    INSERT INTO sales (antique_id, antique_name, qty_sold, unit_price, customer_name, sold_by)
-                    VALUES (@aid, @aname, @qty, @price, @cust, @soldby);";
+                    INSERT INTO sales (antique_id, antique_name, qty_sold, unit_price, customer_name)
+                    VALUES (@aid, @aname, @qty, @price, @cust);";
 
                 using var ins = new MySqlCommand(insertSql, conn, tx);
                 ins.Parameters.AddWithValue("@aid", sale.AntiqueId);
@@ -30,7 +28,6 @@ namespace Antique_Collection_System.DAL
                 ins.Parameters.AddWithValue("@qty", sale.QtySold);
                 ins.Parameters.AddWithValue("@price", sale.UnitPrice);
                 ins.Parameters.AddWithValue("@cust", sale.CustomerName);
-                ins.Parameters.AddWithValue("@soldby", sale.SoldBy.HasValue ? (object)sale.SoldBy.Value : DBNull.Value);
                 ins.ExecuteNonQuery();
 
                 // 2) Reduce antique stock
@@ -60,13 +57,12 @@ namespace Antique_Collection_System.DAL
         {
             var list = new List<Sale>();
 
-            string sql = @"
-                SELECT s.*, u.full_name AS sold_by_name
-                FROM   sales s
-                LEFT JOIN users u ON s.sold_by = u.user_id
-                WHERE  (@from IS NULL OR DATE(s.sold_at) >= @from)
-                  AND  (@to   IS NULL OR DATE(s.sold_at) <= @to)
-                ORDER  BY s.sold_at DESC;";
+            const string sql = @"
+                SELECT sale_id, antique_id, antique_name, qty_sold, unit_price, customer_name, sold_at
+                FROM   sales
+                WHERE  (@from IS NULL OR DATE(sold_at) >= @from)
+                  AND  (@to   IS NULL OR DATE(sold_at) <= @to)
+                ORDER  BY sold_at DESC;";
 
             using var conn = _db.GetConnection();
             using var cmd = new MySqlCommand(sql, conn);
@@ -84,8 +80,6 @@ namespace Antique_Collection_System.DAL
                     QtySold = rdr.GetInt32("qty_sold"),
                     UnitPrice = rdr.GetDecimal("unit_price"),
                     CustomerName = rdr.IsDBNull(rdr.GetOrdinal("customer_name")) ? "" : rdr.GetString("customer_name"),
-                    SoldBy = rdr.IsDBNull(rdr.GetOrdinal("sold_by")) ? null : rdr.GetInt32("sold_by"),
-                    SoldByName = rdr.IsDBNull(rdr.GetOrdinal("sold_by_name")) ? "" : rdr.GetString("sold_by_name"),
                     SoldAt = rdr.GetDateTime("sold_at")
                 });
             }
@@ -96,7 +90,7 @@ namespace Antique_Collection_System.DAL
         public decimal GetTotalRevenue(DateTime? from = null, DateTime? to = null)
         {
             const string sql = @"
-                SELECT COALESCE(SUM(total_price),0)
+                SELECT COALESCE(SUM(qty_sold * unit_price), 0)
                 FROM   sales
                 WHERE  (@from IS NULL OR DATE(sold_at) >= @from)
                   AND  (@to   IS NULL OR DATE(sold_at) <= @to);";

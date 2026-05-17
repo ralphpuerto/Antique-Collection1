@@ -28,7 +28,7 @@ namespace Antique_Collection_System.DAL
         }
 
         // ── Change these to match your MySQL setup ─────────────────────────
-        private const string HOST = "localhost";
+        private const string HOST = "127.0.0.1";
         private const int PORT = 3306;
         private const string DATABASE = "antique_db";
         private const string USER = "root";

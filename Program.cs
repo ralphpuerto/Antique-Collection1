@@ -1,6 +1,5 @@
 ﻿// Program.cs — Entry point
 
-using Antique_Collection_System.Forms;
 using Antique_Collection_System.DAL;
 using Antique_Collection_System.Forms;
 
@@ -14,7 +13,6 @@ namespace Antique_Collection_System
             ApplicationConfiguration.Initialize();
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
-            // ── Test DB connection before opening UI ──────────────────────────
             if (!DatabaseConnection.Instance.TestConnection())
             {
                 MessageBox.Show(
@@ -29,7 +27,7 @@ namespace Antique_Collection_System
                 return;
             }
 
-            Application.Run(new LoginForm());
+            Application.Run(new DashboardForm());
         }
     }
 }

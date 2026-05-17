@@ -1,370 +1,191 @@
 ﻿// Forms/DashboardForm.cs
-// Main navigation hub after login
-
-using Antique_Collection_System.Forms;
 using Antique_Collection_System.DAL;
-using Antique_Collection_System.Models;
-using Antique_Collection_System;
+using Antique_Collection_System.Forms;
 
 namespace Antique_Collection_System.Forms
 {
     public class DashboardForm : Form
     {
-        // ── Colors ────────────────────────────────────────────────────────────
-        private static readonly Color Dark = Color.FromArgb(20, 10, 2);
-        private static readonly Color Panel1 = Color.FromArgb(35, 18, 4);
-        private static readonly Color Gold = Color.FromArgb(204, 153, 51);
-        private static readonly Color GoldDim = Color.FromArgb(130, 95, 25);
-        private static readonly Color White80 = Color.FromArgb(220, 200, 155);
+        static readonly Color BG = Color.FromArgb(18, 10, 3);
+        static readonly Color SIDE = Color.FromArgb(26, 15, 5);
+        static readonly Color TOP = Color.FromArgb(10, 5, 1);
+        static readonly Color GOLD = Color.FromArgb(210, 162, 52);
+        static readonly Color GDIM = Color.FromArgb(130, 95, 28);
+        static readonly Color CREAM = Color.FromArgb(220, 196, 140);
+        static readonly Color GREEN = Color.FromArgb(65, 195, 110);
+        static readonly Color BLUE = Color.FromArgb(80, 150, 235);
+        static readonly Color BORD = Color.FromArgb(52, 32, 8);
+        static readonly Color IBGC = Color.FromArgb(38, 22, 7);
+        static readonly Color REDD = Color.FromArgb(210, 70, 50);
 
-        private readonly AntiqueRepository _antiqueRepo = new();
-        private readonly SaleRepository _saleRepo = new();
-        private readonly UserRepository _userRepo = new();
+        readonly AntiqueRepository _ar = new();
+        readonly SaleRepository _sr = new();
 
-        // ── Main panels ───────────────────────────────────────────────────────
-        private Panel _sidebar = null!;
-        private Panel _content = null!;
-        private Label _lblTitle = null!;
-        private Panel _activeBtn = null!;
+        Panel _page = null!;
+        Panel? _activeNav;
 
-        public DashboardForm()
+        public DashboardForm() { Shell(); Go("Dashboard"); }
+
+        void Shell()
         {
-            BuildUI();
-            LoadDashboardCards();
-        }
-
-        private void BuildUI()
-        {
-            Text = "Piña Antique Collection System";
-            Size = new Size(1200, 760);
-            MinimumSize = new Size(1000, 640);
+            Text = "Antique Collection System";
+            Size = new Size(1280, 780);
+            MinimumSize = new Size(1024, 640);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Dark;
-            Font = new Font("Segoe UI", 9.5f);
+            BackColor = BG; Font = new Font("Segoe UI", 9.5f);
 
-            // ── TOP BAR ───────────────────────────────────────────────────────
-            var topBar = new Panel
+            // TOP BAR
+            var top = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = TOP };
+            top.Controls.Add(new Label { Text = "Piña Antique Collection System", Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = GOLD, Bounds = new Rectangle(14, 0, 600, 52), TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent, AutoSize = false });
+            top.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 2, BackColor = BORD });
+            Controls.Add(top);
+
+            // SIDEBAR
+            var side = new Panel { Dock = DockStyle.Left, Width = 200, BackColor = SIDE };
+            side.Paint += (_, e) => { using var p = new Pen(BORD); e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height); };
+            side.Controls.Add(new Label { Text = "NAVIGATION", Font = new Font("Segoe UI", 7f, FontStyle.Bold), ForeColor = GDIM, Bounds = new Rectangle(14, 14, 172, 16), BackColor = Color.Transparent, AutoSize = false });
+
+            int ny = 38;
+            foreach (var pg in new[] { "🏠  Dashboard", "📦  Inventory", "➕  Add Antique", "💰  Sell Item", "📊  Sales Report" })
+                SideBtn(side, pg, ref ny);
+            Controls.Add(side);
+
+            // PAGE AREA
+            _page = new Panel { Dock = DockStyle.Fill, BackColor = BG };
+            Controls.Add(_page);
+        }
+
+        void SideBtn(Panel side, string text, ref int y)
+        {
+            var row = new Panel { Bounds = new Rectangle(0, y, 200, 40), BackColor = Color.Transparent, Cursor = Cursors.Hand };
+            var bar = new Panel { Bounds = new Rectangle(0, 0, 3, 40), BackColor = GOLD, Visible = false };
+            var lbl = new Label { Text = text, Font = new Font("Segoe UI", 10f), ForeColor = CREAM, Bounds = new Rectangle(14, 0, 182, 40), TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent, Cursor = Cursors.Hand, AutoSize = false };
+            row.Controls.Add(bar); row.Controls.Add(lbl);
+
+            void Click(object? s, EventArgs e)
             {
-                Dock = DockStyle.Top,
-                Height = 56,
-                BackColor = Color.FromArgb(15, 7, 0)
-            };
-            Controls.Add(topBar);
-
-            var lblApp = new Label
-            {
-                Text = "🏺  Piña Antique Collection System",
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                ForeColor = Gold,
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Bounds = new Rectangle(16, 0, 450, 56),
-                BackColor = Color.Transparent
-            };
-            topBar.Controls.Add(lblApp);
-
-            var lblUser = new Label
-            {
-                Text = $"👤  {Session.CurrentUser?.FullName}  [{Session.CurrentUser?.Role}]",
-                Font = new Font("Segoe UI", 9f),
-                ForeColor = GoldDim,
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleRight,
-                Bounds = new Rectangle(topBar.Width - 340, 0, 310, 56),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                BackColor = Color.Transparent
-            };
-            topBar.Controls.Add(lblUser);
-
-            var btnLogout = new Button
-            {
-                Text = "Logout",
-                Bounds = new Rectangle(topBar.Width - 100, 12, 80, 32),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                BackColor = Color.FromArgb(80, 40, 5),
-                ForeColor = Gold,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 8.5f),
-                Cursor = Cursors.Hand
-            };
-            btnLogout.FlatAppearance.BorderColor = GoldDim;
-            btnLogout.Click += (_, _) =>
-            {
-                _userRepo.Log(Session.CurrentUser?.UserId, "LOGOUT", "User logged out.");
-                Session.Logout();
-                new LoginForm().Show();
-                Close();
-            };
-            topBar.Controls.Add(btnLogout);
-
-            var topBorder = new Panel { Dock = DockStyle.Bottom, Height = 2, BackColor = Color.FromArgb(80, Gold.R, Gold.G, Gold.B) };
-            topBar.Controls.Add(topBorder);
-
-            // ── SIDEBAR ───────────────────────────────────────────────────────
-            _sidebar = new Panel
-            {
-                Dock = DockStyle.Left,
-                Width = 210,
-                BackColor = Panel1
-            };
-            Controls.Add(_sidebar);
-
-            var sideTitle = new Label
-            {
-                Text = "NAVIGATION",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                ForeColor = GoldDim,
-                Bounds = new Rectangle(16, 18, 180, 20),
-                BackColor = Color.Transparent
-            };
-            _sidebar.Controls.Add(sideTitle);
-
-            string[] navItems = { "🏠  Dashboard", "📦  Inventory", "➕  Add Antique", "💰  Sell Item", "📊  Sales Report" };
-            if (Session.IsAdmin) navItems = [.. navItems, "👥  Manage Users"];
-
-            int ny = 48;
-            foreach (var item in navItems)
-            {
-                AddNavButton(item, ny);
-                ny += 50;
+                if (_activeNav != null)
+                {
+                    _activeNav.BackColor = Color.Transparent;
+                    foreach (Control c in _activeNav.Controls)
+                    { if (c is Panel p && p.Width == 3) p.Visible = false; if (c is Label l) l.ForeColor = CREAM; }
+                }
+                row.BackColor = Color.FromArgb(40, GOLD.R, GOLD.G, GOLD.B);
+                bar.Visible = true; lbl.ForeColor = GOLD; _activeNav = row;
+                Go(text.Trim());
             }
-
-            // ── CONTENT AREA ──────────────────────────────────────────────────
-            _content = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Dark,
-                Padding = new Padding(20)
-            };
-            Controls.Add(_content);
-
-            _lblTitle = new Label
-            {
-                Text = "Dashboard",
-                Font = new Font("Segoe UI", 16f, FontStyle.Bold),
-                ForeColor = Gold,
-                Dock = DockStyle.Top,
-                Height = 40,
-                BackColor = Color.Transparent
-            };
-            _content.Controls.Add(_lblTitle);
+            row.Click += Click; lbl.Click += Click;
+            row.MouseEnter += (_, _) => { if (row != _activeNav) row.BackColor = Color.FromArgb(20, GOLD.R, GOLD.G, GOLD.B); };
+            row.MouseLeave += (_, _) => { if (row != _activeNav) row.BackColor = Color.Transparent; };
+            lbl.MouseEnter += (_, _) => { if (row != _activeNav) row.BackColor = Color.FromArgb(20, GOLD.R, GOLD.G, GOLD.B); };
+            lbl.MouseLeave += (_, _) => { if (row != _activeNav) row.BackColor = Color.Transparent; };
+            side.Controls.Add(row);
+            y += 40;
         }
 
-        private void AddNavButton(string text, int y)
+        void Go(string nav)
         {
-            var btn = new Panel
-            {
-                Bounds = new Rectangle(0, y, 210, 44),
-                BackColor = Color.Transparent,
-                Cursor = Cursors.Hand
-            };
-
-            var lbl = new Label
-            {
-                Text = text,
-                Font = new Font("Segoe UI", 10f),
-                ForeColor = White80,
-                Bounds = new Rectangle(16, 0, 180, 44),
-                TextAlign = ContentAlignment.MiddleLeft,
-                BackColor = Color.Transparent,
-                Cursor = Cursors.Hand
-            };
-
-            btn.Controls.Add(lbl);
-
-            EventHandler clickHandler = (_, _) =>
-            {
-                // Unhighlight previous
-                if (_activeBtn != null) _activeBtn.BackColor = Color.Transparent;
-                btn.BackColor = Color.FromArgb(60, Gold.R, Gold.G, Gold.B);
-                _activeBtn = btn;
-
-                NavigateTo(text.Trim());
-            };
-
-            btn.Click += clickHandler;
-            lbl.Click += clickHandler;
-            btn.MouseEnter += (_, _) => { if (btn != _activeBtn) btn.BackColor = Color.FromArgb(30, Gold.R, Gold.G, Gold.B); };
-            btn.MouseLeave += (_, _) => { if (btn != _activeBtn) btn.BackColor = Color.Transparent; };
-            lbl.MouseEnter += (_, _) => { if (btn != _activeBtn) btn.BackColor = Color.FromArgb(30, Gold.R, Gold.G, Gold.B); };
-            lbl.MouseLeave += (_, _) => { if (btn != _activeBtn) btn.BackColor = Color.Transparent; };
-
-            _sidebar.Controls.Add(btn);
+            _page.SuspendLayout();
+            _page.Controls.Clear();
+            if (nav.Contains("Dashboard")) DashPage();
+            else if (nav.Contains("Inventory")) InvPage();
+            else if (nav.Contains("Add")) { new AntiqueEditForm(0).ShowDialog(this); Go("📦  Inventory"); return; }
+            else if (nav.Contains("Sell")) { new SellItemForm(0).ShowDialog(this); Go("📦  Inventory"); return; }
+            else if (nav.Contains("Sales")) SalesPage();
+            _page.ResumeLayout(true);
         }
 
-        private void NavigateTo(string nav)
+        // ── DASHBOARD ────────────────────────────────────────────────────────
+        void DashPage()
         {
-            _content.SuspendLayout();
-            // Remove previous sub-panels (keep _lblTitle)
-            for (int i = _content.Controls.Count - 1; i >= 0; i--)
-                if (_content.Controls[i] != _lblTitle) _content.Controls.RemoveAt(i);
+            int stock = _ar.GetAll().Count;
+            decimal revenue = _sr.GetTotalRevenue();
+            int today = _sr.GetSales(DateTime.Today, DateTime.Today).Count;
+            string date = DateTime.Now.ToString("MMMM dd, yyyy");
 
-            if (nav.Contains("Dashboard")) { _lblTitle.Text = "Dashboard"; LoadDashboardCards(); }
-            else if (nav.Contains("Inventory")) { _lblTitle.Text = "Inventory"; LoadInventoryPanel(); }
-            else if (nav.Contains("Add Antique")) { _lblTitle.Text = "Add New Antique"; LoadAddAntiquePanel(); }
-            else if (nav.Contains("Sell")) { _lblTitle.Text = "Sell Item"; LoadSellPanel(); }
-            else if (nav.Contains("Sales")) { _lblTitle.Text = "Sales Report"; LoadSalesReport(); }
-            else if (nav.Contains("Users")) { _lblTitle.Text = "Manage Users"; LoadUsersPanel(); }
+            (string icon, string label, string val, Color ac)[] cards =
+            [
+                ("📦", "ITEMS IN STOCK", stock.ToString(),              GOLD),
+                ("💰", "TOTAL REVENUE",  revenue.ToString("₱#,##0.00"), GREEN),
+                ("🛒", "SALES TODAY",    today.ToString(),              BLUE),
+                ("📅", "TODAY'S DATE",   date,                          CREAM),
+            ];
 
-            _content.ResumeLayout();
+            var lTitle = Lbl("Dashboard", new Font("Segoe UI", 17f, FontStyle.Bold), GOLD);
+            var cardPanel = new Panel { BackColor = Color.Transparent };
+            var lblSec = Lbl("Recent Sales", new Font("Segoe UI", 11f, FontStyle.Bold), GOLD);
+            var grid = MkGrid();
+
+            var sales = _sr.GetSales().Take(12).ToList();
+            if (sales.Count > 0)
+                grid.DataSource = sales.Select(s => new { Date = s.SoldAtDisplay, Item = s.AntiqueName, Qty = s.QtySold, Total = s.TotalPriceFormatted, Customer = s.CustomerName }).ToList();
+
+            _page.Controls.AddRange(new Control[] { lTitle, cardPanel, lblSec, grid });
+
+            void Layout()
+            {
+                int w = _page.Width - 40, pad = 20;
+                lTitle.Bounds = new Rectangle(pad, pad, w, 34);
+                cardPanel.Bounds = new Rectangle(pad, pad + 38, w, 112);
+                lblSec.Bounds = new Rectangle(pad, pad + 158, w, 26);
+                grid.Bounds = new Rectangle(pad, pad + 188, w, Math.Max(60, _page.Height - 210));
+                DrawCards(cardPanel, cards);
+            }
+            _page.Resize += (_, _) => Layout();
+            Layout();
         }
 
-        // ── Dashboard cards ───────────────────────────────────────────────────
-
-        private void LoadDashboardCards()
+        static void DrawCards(Panel p, (string icon, string label, string val, Color ac)[] cards)
         {
-            int totalItems = _antiqueRepo.GetAll().Count;
-            decimal revenue = _saleRepo.GetTotalRevenue();
-
-            var panel = new FlowLayoutPanel
+            p.Controls.Clear();
+            if (p.Width < 40) return;
+            int n = cards.Length, gap = 10;
+            int cw = (p.Width - gap * (n + 1)) / n;
+            for (int i = 0; i < n; i++)
             {
-                Dock = DockStyle.Fill,
-                BackColor = Color.Transparent,
-                AutoScroll = true,
-                Padding = new Padding(0, 10, 0, 0)
-            };
-
-            DashCard(panel, "📦  Items In Stock", totalItems.ToString(), Gold);
-            DashCard(panel, "💰  Total Revenue", revenue.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("fil-PH")), Color.FromArgb(80, 200, 120));
-            DashCard(panel, "🛒  Sales Today", _saleRepo.GetSales(DateTime.Today, DateTime.Today).Count.ToString(), Color.FromArgb(100, 160, 240));
-            DashCard(panel, "📅  Date", DateTime.Now.ToString("MMMM dd, yyyy"), White80);
-
-            // Recent sales table
-            var lblRecent = new Label
-            {
-                Text = "Recent Sales",
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                ForeColor = Gold,
-                AutoSize = true,
-                Margin = new Padding(6, 20, 0, 6)
-            };
-            panel.Controls.Add(lblRecent);
-            panel.SetFlowBreak(lblRecent, true);
-
-            var grid = BuildSalesGrid(_saleRepo.GetSales().Take(10).ToList());
-            grid.Width = _content.Width - 60;
-            grid.Height = 260;
-            grid.Margin = new Padding(6, 0, 0, 0);
-            panel.Controls.Add(grid);
-
-            _content.Controls.Add(panel);
-        }
-
-        private static void DashCard(FlowLayoutPanel parent, string title, string value, Color accent)
-        {
-            var card = new Panel
-            {
-                Size = new Size(220, 110),
-                BackColor = Color.FromArgb(38, 20, 5),
-                Margin = new Padding(6)
-            };
-
-            card.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(80, accent.R, accent.G, accent.B), 1.5f);
-                e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-                // Left accent stripe
-                using var br = new SolidBrush(accent);
-                e.Graphics.FillRectangle(br, 0, 0, 4, card.Height);
-            };
-
-            var lTitle = new Label
-            {
-                Text = title,
-                Font = new Font("Segoe UI", 8.5f),
-                ForeColor = Color.FromArgb(160, 135, 70),
-                Bounds = new Rectangle(14, 18, 200, 20),
-                BackColor = Color.Transparent
-            };
-
-            var lValue = new Label
-            {
-                Text = value,
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
-                ForeColor = accent,
-                Bounds = new Rectangle(14, 42, 200, 52),
-                BackColor = Color.Transparent
-            };
-
-            card.Controls.Add(lTitle);
-            card.Controls.Add(lValue);
-            parent.Controls.Add(card);
-        }
-
-        // ── Inventory Panel ───────────────────────────────────────────────────
-
-        private void LoadInventoryPanel()
-        {
-            var mainPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-
-            // Search bar
-            var searchPanel = new Panel { Dock = DockStyle.Top, Height = 50, BackColor = Color.Transparent };
-
-            var txtSearch = new TextBox
-            {
-                Bounds = new Rectangle(0, 10, 280, 30),
-                BackColor = Color.FromArgb(45, 25, 5),
-                ForeColor = Color.FromArgb(230, 200, 140),
-                Font = new Font("Segoe UI", 10f),
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            var btnSearch = MakeButton("🔍 Search", 290, 10, 90, 30);
-            var btnAdd = MakeButton("➕ Add", 390, 10, 80, 30);
-
-            searchPanel.Controls.AddRange(new Control[] { txtSearch, btnSearch, btnAdd });
-
-            // Grid
-            var grid = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                BackgroundColor = Color.FromArgb(25, 12, 2),
-                GridColor = Color.FromArgb(60, 40, 10),
-                ForeColor = Color.FromArgb(220, 200, 150),
-                ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+                var (icon, label, val, ac) = cards[i]; var a = ac;
+                var card = new Panel { Bounds = new Rectangle(gap + i * (cw + gap), 0, cw, p.Height - 4), BackColor = Color.FromArgb(30, 18, 5) };
+                card.Paint += (_, e) =>
                 {
-                    BackColor = Color.FromArgb(60, 35, 5),
-                    ForeColor = Gold,
-                    Font = new Font("Segoe UI", 9f, FontStyle.Bold)
-                },
-                DefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(28, 14, 2),
-                    ForeColor = Color.FromArgb(215, 190, 135),
-                    SelectionBackColor = Color.FromArgb(80, Gold.R, Gold.G, Gold.B),
-                    SelectionForeColor = Color.White
-                },
-                AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(35, 18, 4)
-                },
-                BorderStyle = BorderStyle.None,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                MultiSelect = false,
-                EnableHeadersVisualStyles = false
-            };
+                    using var b = new SolidBrush(a); e.Graphics.FillRectangle(b, 0, 0, 4, card.Height);
+                    using var pn = new Pen(Color.FromArgb(50, a.R, a.G, a.B)); e.Graphics.DrawRectangle(pn, 0, 0, card.Width - 1, card.Height - 1);
+                };
+                card.Controls.Add(new Label { Text = icon, Font = new Font("Segoe UI", 18f), ForeColor = a, Bounds = new Rectangle(8, 6, 44, 44), TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.Transparent });
+                card.Controls.Add(new Label { Text = label, Font = new Font("Segoe UI", 7f, FontStyle.Bold), ForeColor = GDIM, Bounds = new Rectangle(56, 8, cw - 64, 18), BackColor = Color.Transparent, AutoSize = false });
+                card.Controls.Add(new Label { Text = val, Font = new Font("Segoe UI", label == "TODAY'S DATE" ? 12f : 20f, FontStyle.Bold), ForeColor = a, Bounds = new Rectangle(56, 26, cw - 64, 70), BackColor = Color.Transparent, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft });
+                p.Controls.Add(card);
+            }
+        }
 
-            // Action buttons panel
-            var actionPanel = new Panel { Dock = DockStyle.Bottom, Height = 44, BackColor = Color.Transparent };
-            var btnEdit = MakeButton("✏ Edit", 0, 6, 100, 32);
-            var btnSell = MakeButton("💰 Sell", 110, 6, 100, 32);
-            var btnDelete = MakeButton("🗑 Delete", 220, 6, 100, 32, danger: true);
-            actionPanel.Controls.AddRange(new Control[] { btnEdit, btnSell, btnDelete });
+        // ── INVENTORY ────────────────────────────────────────────────────────
+        void InvPage()
+        {
+            var lTitle = Lbl("Inventory", new Font("Segoe UI", 17f, FontStyle.Bold), GOLD);
+            var bar = new Panel { BackColor = Color.Transparent, Height = 44 };
+            var txt = new TextBox { BackColor = IBGC, ForeColor = CREAM, Font = new Font("Segoe UI", 10f), BorderStyle = BorderStyle.FixedSingle, Location = new Point(0, 7), Size = new Size(240, 30) };
+            var bS = Btn("🔍 Search", GOLD, IBGC); bS.Bounds = new Rectangle(250, 7, 96, 30);
+            var bA = Btn("➕ Add", GOLD, IBGC); bA.Bounds = new Rectangle(356, 7, 86, 30);
+            var bE = Btn("✏ Edit", GOLD, IBGC); bE.Bounds = new Rectangle(452, 7, 86, 30);
+            var bSl = Btn("💰 Sell", GOLD, IBGC); bSl.Bounds = new Rectangle(548, 7, 86, 30);
+            var bD = Btn("🗑 Delete", REDD, Color.FromArgb(65, 18, 8)); bD.Bounds = new Rectangle(644, 7, 90, 30);
+            bar.Controls.AddRange(new Control[] { txt, bS, bA, bE, bSl, bD });
+            var grid = MkGrid();
 
-            mainPanel.Controls.Add(grid);
-            mainPanel.Controls.Add(actionPanel);
-            mainPanel.Controls.Add(searchPanel);
-            _content.Controls.Add(mainPanel);
+            _page.Controls.AddRange(new Control[] { lTitle, bar, grid });
 
-            // Load data
-            void RefreshGrid(string term = "")
+            void Layout()
             {
-                var items = _antiqueRepo.GetAll(term);
-                grid.DataSource = items.Select(a => new
+                int w = _page.Width - 40, pad = 20;
+                lTitle.Bounds = new Rectangle(pad, pad, w, 34);
+                bar.Bounds = new Rectangle(pad, pad + 38, w, 44);
+                grid.Bounds = new Rectangle(pad, pad + 86, w, Math.Max(60, _page.Height - pad - 96));
+            }
+            _page.Resize += (_, _) => Layout();
+            Layout();
+
+            void Load(string term = "")
+            {
+                grid.DataSource = _ar.GetAll(term).Select(a => new
                 {
                     ID = a.AntiqueId,
                     Name = a.ItemName,
@@ -374,231 +195,95 @@ namespace Antique_Collection_System.Forms
                     Condition = a.ConditionTag,
                     Price = a.PriceFormatted,
                     Qty = a.Quantity,
-                    ReceivedBy = a.ReceivedByName,
                     Date = a.ReceivedAtDisplay
                 }).ToList();
+                if (grid.Columns.Contains("ID")) grid.Columns["ID"]!.Visible = false;
             }
-
-            RefreshGrid();
-
-            btnSearch.Click += (_, _) => RefreshGrid(txtSearch.Text);
-            txtSearch.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) RefreshGrid(txtSearch.Text); };
-
-            btnAdd.Click += (_, _) =>
+            Load();
+            bS.Click += (_, _) => Load(txt.Text);
+            txt.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) Load(txt.Text); };
+            bA.Click += (_, _) => { new AntiqueEditForm(0).ShowDialog(this); Load(); };
+            bE.Click += (_, _) => { var id = Sel(grid); if (id < 0) return; new AntiqueEditForm(id).ShowDialog(this); Load(); };
+            bSl.Click += (_, _) => { var id = Sel(grid); if (id < 0) return; new SellItemForm(id).ShowDialog(this); Load(); };
+            bD.Click += (_, _) =>
             {
-                NavigateTo("➕  Add Antique");
-            };
-
-            btnEdit.Click += (_, _) =>
-            {
-                if (grid.SelectedRows.Count == 0) { MsgWarn("Select an item first."); return; }
-                int id = (int)grid.SelectedRows[0].Cells["ID"].Value;
-                var frm = new AntiqueEditForm(id);
-                frm.ShowDialog(this);
-                RefreshGrid();
-            };
-
-            btnSell.Click += (_, _) =>
-            {
-                if (grid.SelectedRows.Count == 0) { MsgWarn("Select an item first."); return; }
-                int id = (int)grid.SelectedRows[0].Cells["ID"].Value;
-                var frm = new SellItemForm(id);
-                frm.ShowDialog(this);
-                RefreshGrid();
-            };
-
-            btnDelete.Click += (_, _) =>
-            {
-                if (!Session.IsAdmin) { MsgWarn("Only Admins can delete records."); return; }
-                if (grid.SelectedRows.Count == 0) { MsgWarn("Select an item first."); return; }
-                int id = (int)grid.SelectedRows[0].Cells["ID"].Value;
-                if (MessageBox.Show("Permanently delete this antique record?", "Confirm Delete",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                {
-                    _antiqueRepo.Delete(id);
-                    _userRepo.Log(Session.CurrentUser?.UserId, "DELETE_ANTIQUE", $"Deleted antique id={id}");
-                    RefreshGrid();
-                }
+                var id = Sel(grid); if (id < 0) return;
+                if (MessageBox.Show("Permanently delete this record?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    _ar.Delete(id); Load();
             };
         }
 
-        // ── Add Antique Panel ─────────────────────────────────────────────────
-
-        private void LoadAddAntiquePanel()
+        // ── SALES REPORT ─────────────────────────────────────────────────────
+        void SalesPage()
         {
-            var frm = new AntiqueEditForm(0); // 0 = new
-            frm.ShowDialog(this);
-        }
+            var lTitle = Lbl("Sales Report", new Font("Segoe UI", 17f, FontStyle.Bold), GOLD);
+            var bar = new Panel { BackColor = Color.Transparent, Height = 44 };
+            var lblF = new Label { Text = "From:", ForeColor = GDIM, Bounds = new Rectangle(0, 12, 44, 20), BackColor = Color.Transparent };
+            var dtF = new DateTimePicker { Bounds = new Rectangle(48, 7, 138, 28), Format = DateTimePickerFormat.Short, Value = DateTime.Today.AddDays(-30) };
+            var lblT = new Label { Text = "To:", ForeColor = GDIM, Bounds = new Rectangle(196, 12, 28, 20), BackColor = Color.Transparent };
+            var dtT = new DateTimePicker { Bounds = new Rectangle(228, 7, 138, 28), Format = DateTimePickerFormat.Short, Value = DateTime.Today };
+            var bF = Btn("Filter", GOLD, IBGC); bF.Bounds = new Rectangle(376, 7, 86, 28);
+            bar.Controls.AddRange(new Control[] { lblF, dtF, lblT, dtT, bF });
+            var grid = MkGrid();
+            var lblTot = new Label { Font = new Font("Segoe UI", 12f, FontStyle.Bold), ForeColor = GOLD, BackColor = Color.FromArgb(22, 12, 3), TextAlign = ContentAlignment.MiddleRight, AutoSize = false, Padding = new Padding(0, 0, 12, 0) };
 
-        // ── Sell Panel ────────────────────────────────────────────────────────
+            _page.Controls.AddRange(new Control[] { lTitle, bar, grid, lblTot });
 
-        private void LoadSellPanel()
-        {
-            var frm = new SellItemForm(0);
-            frm.ShowDialog(this);
-        }
-
-        // ── Sales Report ──────────────────────────────────────────────────────
-
-        private void LoadSalesReport()
-        {
-            var panel = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-
-            // Date filter bar
-            var filterBar = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent };
-
-            var lblFrom = new Label { Text = "From:", ForeColor = GoldDim, Bounds = new Rectangle(0, 16, 42, 22), BackColor = Color.Transparent };
-            var dtFrom = new DateTimePicker { Bounds = new Rectangle(48, 12, 140, 28), Format = DateTimePickerFormat.Short, Value = DateTime.Today.AddDays(-30), BackColor = Color.FromArgb(45, 25, 5), ForeColor = White80, CalendarForeColor = White80 };
-            var lblTo = new Label { Text = "To:", ForeColor = GoldDim, Bounds = new Rectangle(200, 16, 30, 22), BackColor = Color.Transparent };
-            var dtTo = new DateTimePicker { Bounds = new Rectangle(236, 12, 140, 28), Format = DateTimePickerFormat.Short, Value = DateTime.Today, BackColor = Color.FromArgb(45, 25, 5), ForeColor = White80 };
-            var btnFilter = MakeButton("Filter", 390, 12, 80, 28);
-
-            filterBar.Controls.AddRange(new Control[] { lblFrom, dtFrom, lblTo, dtTo, btnFilter });
-
-            // Summary label
-            var lblTotal = new Label
+            void Layout()
             {
-                Dock = DockStyle.Bottom,
-                Height = 42,
-                TextAlign = ContentAlignment.MiddleRight,
-                ForeColor = Gold,
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                BackColor = Color.FromArgb(35, 18, 4),
-                Padding = new Padding(0, 0, 20, 0)
-            };
-
-            var grid = BuildSalesGrid(new List<Models.Sale>());
-            grid.Dock = DockStyle.Fill;
-
-            panel.Controls.Add(grid);
-            panel.Controls.Add(lblTotal);
-            panel.Controls.Add(filterBar);
-            _content.Controls.Add(panel);
+                int w = _page.Width - 40, h = _page.Height - 20, pad = 20;
+                lTitle.Bounds = new Rectangle(pad, pad, w, 34);
+                bar.Bounds = new Rectangle(pad, pad + 38, w, 44);
+                int gh = Math.Max(60, h - 158);
+                grid.Bounds = new Rectangle(pad, pad + 86, w, gh);
+                lblTot.Bounds = new Rectangle(pad, pad + 90 + gh, w, 38);
+            }
+            _page.Resize += (_, _) => Layout();
+            Layout();
 
             void Refresh()
             {
-                var sales = _saleRepo.GetSales(dtFrom.Value, dtTo.Value);
-                decimal tot = _saleRepo.GetTotalRevenue(dtFrom.Value, dtTo.Value);
-                grid.DataSource = sales.Select(s => new
-                {
-                    ID = s.SaleId,
-                    Date = s.SoldAtDisplay,
-                    Item = s.AntiqueName,
-                    Qty = s.QtySold,
-                    UnitPrice = s.UnitPrice.ToString("N2"),
-                    Total = s.TotalPriceFormatted,
-                    Customer = s.CustomerName,
-                    SoldBy = s.SoldByName
-                }).ToList();
-                lblTotal.Text = $"TOTAL REVENUE:  {tot:C2}  ({sales.Count} transaction{(sales.Count != 1 ? "s" : "")})";
+                var list = _sr.GetSales(dtF.Value, dtT.Value);
+                decimal tot = _sr.GetTotalRevenue(dtF.Value, dtT.Value);
+                grid.DataSource = list.Select(s => new { Date = s.SoldAtDisplay, Item = s.AntiqueName, Qty = s.QtySold, Price = s.UnitPrice.ToString("₱#,##0.00"), Total = s.TotalPriceFormatted, Customer = s.CustomerName }).ToList();
+                lblTot.Text = $"TOTAL REVENUE:  {tot:₱#,##0.00}   ({list.Count} sale{(list.Count != 1 ? "s" : "")})";
             }
-
-            btnFilter.Click += (_, _) => Refresh();
+            bF.Click += (_, _) => Refresh();
             Refresh();
         }
 
-        // ── Users Panel (Admin only) ───────────────────────────────────────────
-
-        private void LoadUsersPanel()
+        // ── HELPERS ──────────────────────────────────────────────────────────
+        DataGridView MkGrid() => new DataGridView
         {
-            var users = _userRepo.GetAll();
-            var grid = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                BackgroundColor = Color.FromArgb(25, 12, 2),
-                ForeColor = White80,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                EnableHeadersVisualStyles = false,
-                ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(60, 35, 5),
-                    ForeColor = Gold,
-                    Font = new Font("Segoe UI", 9f, FontStyle.Bold)
-                },
-                DefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(28, 14, 2),
-                    ForeColor = White80,
-                    SelectionBackColor = Color.FromArgb(80, Gold.R, Gold.G, Gold.B)
-                }
-            };
+            BackgroundColor = Color.FromArgb(20, 11, 3),
+            GridColor = BORD,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            RowHeadersVisible = false,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            EnableHeadersVisualStyles = false,
+            BorderStyle = BorderStyle.None,
+            RowTemplate = { Height = 28 },
+            ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(40, 22, 6), ForeColor = GOLD, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Padding = new Padding(4) },
+            DefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(22, 12, 3), ForeColor = CREAM, SelectionBackColor = Color.FromArgb(70, GOLD.R, GOLD.G, GOLD.B), SelectionForeColor = Color.White, Padding = new Padding(3) },
+            AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(28, 16, 4) }
+        };
 
-            grid.DataSource = users.Select(u => new
-            {
-                ID = u.UserId,
-                Username = u.Username,
-                FullName = u.FullName,
-                Role = u.Role,
-                Active = u.IsActive ? "Yes" : "No",
-                Joined = u.CreatedAt.ToString("MMM dd, yyyy")
-            }).ToList();
+        static Label Lbl(string text, Font font, Color color) =>
+            new Label { Text = text, Font = font, ForeColor = color, BackColor = Color.Transparent, AutoSize = false };
 
-            _content.Controls.Add(grid);
-        }
-
-        // ── Shared helpers ────────────────────────────────────────────────────
-
-        private static DataGridView BuildSalesGrid(List<Models.Sale> sales)
+        static Button Btn(string text, Color fg, Color bg)
         {
-            var g = new DataGridView
-            {
-                BackgroundColor = Color.FromArgb(25, 12, 2),
-                GridColor = Color.FromArgb(55, 35, 8),
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                EnableHeadersVisualStyles = false,
-                ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(60, 35, 5),
-                    ForeColor = Color.FromArgb(204, 153, 51),
-                    Font = new Font("Segoe UI", 9f, FontStyle.Bold)
-                },
-                DefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(28, 14, 2),
-                    ForeColor = Color.FromArgb(215, 190, 135),
-                    SelectionBackColor = Color.FromArgb(80, 204, 153, 51)
-                }
-            };
-
-            if (sales.Count > 0)
-                g.DataSource = sales.Select(s => new
-                {
-                    Date = s.SoldAtDisplay,
-                    Item = s.AntiqueName,
-                    Qty = s.QtySold,
-                    Total = s.TotalPriceFormatted,
-                    Customer = s.CustomerName,
-                    By = s.SoldByName
-                }).ToList();
-
-            return g;
-        }
-
-        private static Button MakeButton(string text, int x, int y, int w, int h, bool danger = false)
-        {
-            var b = new Button
-            {
-                Text = text,
-                Bounds = new Rectangle(x, y, w, h),
-                BackColor = danger ? Color.FromArgb(90, 25, 15) : Color.FromArgb(70, 40, 5),
-                ForeColor = danger ? Color.FromArgb(240, 100, 70) : Color.FromArgb(204, 153, 51),
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 8.5f),
-                Cursor = Cursors.Hand
-            };
-            b.FlatAppearance.BorderColor = danger ? Color.FromArgb(140, 50, 30) : Color.FromArgb(130, 95, 25);
+            var b = new Button { Text = text, BackColor = bg, ForeColor = fg, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f), Cursor = Cursors.Hand };
+            b.FlatAppearance.BorderColor = Color.FromArgb(80, fg.R, fg.G, fg.B);
             return b;
         }
 
-        private static void MsgWarn(string msg) =>
-            MessageBox.Show(msg, "Notice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        static int Sel(DataGridView g)
+        {
+            if (g.SelectedRows.Count == 0) { MessageBox.Show("Select a row first.", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information); return -1; }
+            return (int)g.SelectedRows[0].Cells["ID"].Value;
+        }
     }
 }

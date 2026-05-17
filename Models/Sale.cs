@@ -1,6 +1,4 @@
-﻿using System;
-
-// Models/Sale.cs
+﻿// Models/Sale.cs
 
 namespace Antique_Collection_System.Models
 {
@@ -14,11 +12,11 @@ namespace Antique_Collection_System.Models
         public decimal UnitPrice { get; set; }
         public decimal TotalPrice => QtySold * UnitPrice;
         public string CustomerName { get; set; } = string.Empty;
-        public int? SoldBy { get; set; }
-        public string SoldByName { get; set; } = string.Empty;
         public DateTime SoldAt { get; set; }
 
         public string TotalPriceFormatted => TotalPrice.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("fil-PH"));
         public string SoldAtDisplay => SoldAt.ToString("MMM dd, yyyy hh:mm tt");
+
+        public object SoldBy { get; internal set; }
     }
 }
